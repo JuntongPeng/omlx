@@ -3515,10 +3515,11 @@ class _SafeTensorMMap:
             entry = self._header[key]
             start, end = entry["data_offsets"]
             row_bytes = (end - start) // entry["shape"][0]
-            offsets = self._data_start + start + np.asarray(rows, np.int64) * row_bytes
-            pages = offsets // _PLE_PAGE_SIZE * _PLE_PAGE_SIZE
-            for page, row_end in zip(pages.tolist(), (offsets + row_bytes).tolist()):
-                self._mapping.madvise(mmap.MADV_WILLNEED, page, row_end - page)
+            base = self._data_start + start
+            for row in rows.tolist():
+                offset = base + row * row_bytes
+                page = offset - offset % _PLE_PAGE_SIZE
+                self._mapping.madvise(mmap.MADV_WILLNEED, page, offset + row_bytes - page)
 
     def _prefetch_missing_pages(self, row_indices, base_offset, row_bytes) -> bool:
         """Prefetch unmarked pages; return whether all were already marked."""
